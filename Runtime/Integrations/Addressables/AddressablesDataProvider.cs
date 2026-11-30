@@ -106,20 +106,19 @@ namespace SUIF.Addressables
                     try
                     {
                         await existing.LoadingTask.AttachExternalCancellation(ct);
+                        if (_disposed || acquireEpoch != _epoch)
+                        {
+                            throw new OperationCanceledException(ct);
+                        }
+
+                        existing.RefCount++;
+                        return new DataLease<TDto>(this, key, (TDto)existing.CachedDto, acquireEpoch);
                     }
                     finally
                     {
                         existing.PendingWaiters--;
                         CleanupIfUnused(key, existing);
                     }
-
-                    if (_disposed || acquireEpoch != _epoch)
-                    {
-                        throw new OperationCanceledException(ct);
-                    }
-
-                    existing.RefCount++;
-                    return new DataLease<TDto>(this, key, (TDto)existing.CachedDto, acquireEpoch);
                 }
             }
 
@@ -140,20 +139,19 @@ namespace SUIF.Addressables
             try
             {
                 await sharedLoadTask.AttachExternalCancellation(ct);
+                if (_disposed || acquireEpoch != _epoch)
+                {
+                    throw new OperationCanceledException(ct);
+                }
+
+                entry.RefCount++;
+                return new DataLease<TDto>(this, key, (TDto)entry.CachedDto, acquireEpoch);
             }
             finally
             {
                 entry.PendingWaiters--;
                 CleanupIfUnused(key, entry);
             }
-
-            if (_disposed || acquireEpoch != _epoch)
-            {
-                throw new OperationCanceledException(ct);
-            }
-
-            entry.RefCount++;
-            return new DataLease<TDto>(this, key, (TDto)entry.CachedDto, acquireEpoch);
         }
 
         public bool TryGetLoaded<TDto>(string key, out TDto data)
