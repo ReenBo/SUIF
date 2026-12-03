@@ -1,43 +1,44 @@
 using SUIF.API;
-using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace SUIF.ViewSystems
 {
-    [RequireComponent(typeof(UIDocument))]
-    public class UIRoot : MonoBehaviour, IUIRoot
+    public class OverlayUISurface : BaseUISurface
     {
-        [SerializeField] private UIDocument _uiDocument;
+        public override UISurfaceKind Kind => UISurfaceKind.Overlay2D;
 
-        public VisualElement Container => _uiDocument != null ? _uiDocument.rootVisualElement : null;
-
-        private void Awake()
+        protected override void Awake()
         {
-            if (_uiDocument == null)
+            base.Awake();
+            ConfigureOverlayLayers();
+        }
+
+        public void ConfigureOverlayLayers()
+        {
+            var root = RootContainer;
+            if (root == null)
             {
-                _uiDocument = GetComponent<UIDocument>();
+                return;
             }
 
-            if (_uiDocument != null && _uiDocument.rootVisualElement != null)
+            var viewBox = root.Q("ViewBox");
+            if (viewBox == null)
             {
-                var viewBox = _uiDocument.rootVisualElement.Q("ViewBox");
+                return;
+            }
 
-                if (viewBox != null)
-                {
-                    viewBox.style.flexGrow = 1;
-                    viewBox.style.width = Length.Percent(100);
-                    viewBox.style.height = Length.Percent(100);
-                    
-                    foreach (var child in viewBox.Children())
-                    {
-                        child.style.position = Position.Absolute;
-                        child.style.left = 0;
-                        child.style.top = 0;
-                        child.style.right = 0;
-                        child.style.bottom = 0;
-                        child.style.flexGrow = 1;
-                    }
-                }
+            viewBox.style.flexGrow = 1;
+            viewBox.style.width = Length.Percent(100);
+            viewBox.style.height = Length.Percent(100);
+
+            foreach (var child in viewBox.Children())
+            {
+                child.style.position = Position.Absolute;
+                child.style.left = 0;
+                child.style.top = 0;
+                child.style.right = 0;
+                child.style.bottom = 0;
+                child.style.flexGrow = 1;
             }
         }
     }
