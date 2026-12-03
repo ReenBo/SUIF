@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -8,27 +9,54 @@ namespace SUIF.ViewSystems
 {
     public class UIWindowManager : IUIWindowManager
     {
+        private readonly struct SurfaceLayerKey : IEquatable<SurfaceLayerKey>
+        {
+            public readonly string SurfaceId;
+            public readonly UILayer Layer;
+
+            public SurfaceLayerKey(string surfaceId, UILayer layer)
+            {
+                SurfaceId = string.IsNullOrEmpty(surfaceId) ? UISurfaceRegistry.DefaultOverlayId : surfaceId;
+                Layer = layer;
+            }
+
+            public bool Equals(SurfaceLayerKey other)
+            {
+                return Layer == other.Layer && string.Equals(SurfaceId, other.SurfaceId, StringComparison.Ordinal);
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is SurfaceLayerKey other && Equals(other);
+            }
+
+            public override int GetHashCode()
+            {
+                return HashCode.Combine(SurfaceId, Layer);
+            }
+        }
+
         private const string WindowClass = "c-window";
         private const string ActiveClass = "is-active";
         private const string InactiveClass = "is-inactive";
         private const string HiddenClass = "is-hidden";
 
-        private readonly IUIRoot _uiRoot;
+        private readonly IUISurfaceRegistry _surfaceRegistry;
 
-        private readonly Dictionary<UILayer, List<IView>> _windowsByLayer = new();
+        private readonly Dictionary<SurfaceLayerKey, List<IView>> _windowsByLayer = new();
         private readonly Dictionary<VisualElement, IView> _viewsByElement = new();
-        private readonly Dictionary<IView, UILayer> _viewLayers = new();
-        private readonly Dictionary<UILayer, IView> _activeWindowsByLayer = new();
+        private readonly Dictionary<IView, SurfaceLayerKey> _viewLayers = new();
+        private readonly Dictionary<SurfaceLayerKey, IView> _activeWindowsByLayer = new();
         private readonly Dictionary<IView, VisualElement> _modalBlockers = new();
 
-        public UIWindowManager(IUIRoot uiRoot)
+        public UIWindowManager(IUISurfaceRegistry surfaceRegistry)
         {
-            _uiRoot = uiRoot;
+            _surfaceRegistry = surfaceRegistry ?? throw new ArgumentNullException(nameof(surfaceRegistry));
         }
 
-        public UIWindowManager(IUIRoot uiRoot, IUIAssetProvider assetProvider)
+        public UIWindowManager(IUISurfaceRegistry surfaceRegistry, IUIAssetProvider assetProvider)
+            : this(surfaceRegistry)
         {
-            _uiRoot = uiRoot;
         }
 
         public UniTask OnViewOpenedAsync(ViewData viewData, CancellationToken ct = default)
@@ -87,17 +115,21 @@ namespace SUIF.ViewSystems
                 return;
             }
 
-            var blocker = CreateDefaultModalBlocker();
-            var targetLayer = _uiRoot.Container.Q(viewData.Layer.ToContainerName());
+            if (!_surfaceRegistry.TryGetSurface(viewData.SurfaceId, out var surface))
+            {
+                return;
+            }
+
+            var targetLayer = surface.ResolveMountContainer(viewData.Layer);
             if (targetLayer == null)
             {
                 return;
             }
 
+            var blocker = CreateDefaultModalBlocker();
             targetLayer.Add(blocker);
             blocker.BringToFront();
             viewData.View.VisualElement.BringToFront();
-
             _modalBlockers[viewData.View] = blocker;
         }
 
@@ -137,10 +169,12 @@ namespace SUIF.ViewSystems
 
         private void RegisterWindowFocus(ViewData viewData)
         {
-            if (!_windowsByLayer.TryGetValue(viewData.Layer, out var layerWindows))
+            var key = new SurfaceLayerKey(viewData.SurfaceId, viewData.Layer);
+
+            if (!_windowsByLayer.TryGetValue(key, out var layerWindows))
             {
                 layerWindows = new List<IView>();
-                _windowsByLayer[viewData.Layer] = layerWindows;
+                _windowsByLayer[key] = layerWindows;
             }
 
             if (!layerWindows.Contains(viewData.View))
@@ -148,7 +182,7 @@ namespace SUIF.ViewSystems
                 layerWindows.Add(viewData.View);
             }
 
-            _viewLayers[viewData.View] = viewData.Layer;
+            _viewLayers[viewData.View] = key;
             var visualElement = viewData.View.VisualElement;
             if (visualElement == null) return;
 
@@ -158,11 +192,18 @@ namespace SUIF.ViewSystems
 
         private void UnregisterWindowFocus(ViewData viewData)
         {
-            if (_windowsByLayer.TryGetValue(viewData.Layer, out var layerWindows))
+            var key = new SurfaceLayerKey(viewData.SurfaceId, viewData.Layer);
+
+            if (_windowsByLayer.TryGetValue(key, out var layerWindows))
             {
                 layerWindows.Remove(viewData.View);
             }
             _viewLayers.Remove(viewData.View);
+
+            if (_activeWindowsByLayer.TryGetValue(key, out var activeView) && ReferenceEquals(activeView, viewData.View))
+            {
+                _activeWindowsByLayer.Remove(key);
+            }
 
             var visualElement = viewData.View.VisualElement;
             if (visualElement == null) return;
@@ -179,7 +220,7 @@ namespace SUIF.ViewSystems
                 element.RemoveFromClassList(ActiveClass);
                 element.AddToClassList(InactiveClass);
             }
-            FocusTopmostWindow(viewData.Layer);
+            FocusTopmostWindow(new SurfaceLayerKey(viewData.SurfaceId, viewData.Layer));
         }
 
         private void OnWindowPointerDown(PointerDownEvent evt)
@@ -206,9 +247,11 @@ namespace SUIF.ViewSystems
                 targetElement.BringToFront();
             }
 
-            var viewLayer = _viewLayers.TryGetValue(view, out var layer) ? layer : UILayer.Default;
+            var key = _viewLayers.TryGetValue(view, out var resolvedKey)
+                ? resolvedKey
+                : new SurfaceLayerKey(UISurfaceRegistry.DefaultOverlayId, UILayer.Default);
 
-            if (_activeWindowsByLayer.TryGetValue(viewLayer, out var currentActiveView))
+            if (_activeWindowsByLayer.TryGetValue(key, out var currentActiveView))
             {
                 if (currentActiveView == view) return;
                 var currentElement = currentActiveView.VisualElement;
@@ -221,14 +264,19 @@ namespace SUIF.ViewSystems
 
             targetElement.RemoveFromClassList(InactiveClass);
             targetElement.AddToClassList(ActiveClass);
-            _activeWindowsByLayer[viewLayer] = view;
+            _activeWindowsByLayer[key] = view;
         }
 
         private void FocusWindow(ViewData viewData) => FocusWindow(viewData.View);
 
-        private void FocusTopmostWindow(UILayer layerType)
+        private void FocusTopmostWindow(SurfaceLayerKey key)
         {
-            var layer = _uiRoot.Container.Q(layerType.ToContainerName());
+            if (!_surfaceRegistry.TryGetSurface(key.SurfaceId, out var surface))
+            {
+                return;
+            }
+
+            var layer = surface.ResolveMountContainer(key.Layer);
             if (layer == null) return;
 
             for (var i = layer.childCount - 1; i >= 0; i--)
@@ -246,7 +294,7 @@ namespace SUIF.ViewSystems
 
                 if (_viewsByElement.TryGetValue(child, out var topmostView))
                 {
-                    _activeWindowsByLayer[layerType] = topmostView;
+                    _activeWindowsByLayer[key] = topmostView;
                 }
                 break;
             }
