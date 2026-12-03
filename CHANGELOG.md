@@ -5,6 +5,24 @@ All notable changes to the `SUIF` package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-03
+
+### Added
+- **Multi-Surface 2D & 3D UI Architecture**:
+  - Added `IUISurface` (`UISurfaceKind.Overlay2D`, `WorldSpace3D`, `RenderTexture3D`), `BaseUISurface`, and POCO `IUISurfaceRegistry` / `UISurfaceRegistry` for hosting concurrent 2D overlays and 3D surfaces inside one scene or across additive scenes.
+  - Added `WorldSpaceUISurface` (flat 3D `PanelRenderMode.WorldSpace` `UIDocument`) and `TextureUISurface` (binds `PanelSettings.targetTexture` onto a target `Renderer` for curved/custom 3D meshes).
+  - Added `UISurfaceMeshRaycastInput` to map screen pointer rays via `Collider` texture coordinates into `PanelSettings.SetScreenToPanelSpaceFunction`.
+  - Added `ViewCacheKey` so views can be instantiated and cached cleanly per `(ViewType, SurfaceId)`.
+  - Added `IUIFlow.OpenAsync<TView>(IUISurface, ct)`, `OpenAsync<TView>(string surfaceId, ct)`, `Close<TView>(IUISurface)`, `Close<TView>(string surfaceId)`, and `CloseSurface(...)`.
+  - Added `SUIFVContainerExtensions.RegisterUISurface<TSurface>` and `RegisterSceneUISurfaces(Transform root)` (`ScopedUISurfaceBinder`) for scoped registration and clean additive scene unregistration.
+- **Hold Button Binding (`SUIF.R3`)**:
+  - Added `ButtonBindingExtensions.ToHold(Action<bool> onHoldChanged, string pressedClass = "is-pressed")` handling pointer capture, cancel/leave release, and automatic USS class toggling.
+
+### Changed
+- **Surface Naming (`UIRoot` -> `OverlayUISurface`)**:
+  - Renamed `UIRoot` to `OverlayUISurface` while preserving its Unity asset `.meta` GUID (`7e3d4d56e8b911140ab7d6b7d0de108f`).
+  - Removed `IUIRoot` in favor of `IUISurface` and `IUISurfaceRegistry` across `IViewFactory`, `IViewCache`, `IUIWindowManager`, `IUIThemeService`, and `SUIFLifetimeScope`.
+
 ## [1.0.3] - 2026-10-29
 
 ### Fixed

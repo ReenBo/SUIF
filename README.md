@@ -13,9 +13,10 @@
 ## ⚡ Highlights
 
 * **🏎️ Extreme Performance**: Strict Zero Heap Allocation in runtime update loops using `ZString`, indexed loops, and virtualized element recycling.
+* **🧊 Concurrent 2D & 3D Surfaces**: Mount Views seamlessly on 2D screen overlays (`OverlayUISurface`), flat 3D panels (`WorldSpaceUISurface`), or curved/custom meshes via `RenderTexture` + UV raycasting (`TextureUISurface` + `UISurfaceMeshRaycastInput`), orchestrated by `IUISurfaceRegistry`.
 * **⚡ UniTask as Gold Standard**: Struct-based value-type async/await with mandatory `CancellationToken` support across all operations.
 * **🧩 Inverted Dependency Architecture**: Clean POCO core (`SUIF.Core`) with auto-activating VContainer, Addressables, and R3 modules via `versionDefines`.
-* **🎨 SMACSS 5-Layer Styling**: Eliminates style conflicts and enables instant runtime theme swapping (`TSS.tss`) without scene reloading.
+* **🎨 SMACSS 5-Layer Styling**: Eliminates style conflicts and enables instant runtime theme swapping (`TSS.tss`) across opt-in surfaces without scene reloading.
 * **🧙 1-Click Window Wizard**: Built-in editor generator for rapid View + ViewModel + UXML + USS scaffolding (`Tools > SUIF > Create UI Window Wizard...`).
 * **💡 Complete Samples Included**: 5 dedicated UPM samples covering all framework capabilities.
 

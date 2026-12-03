@@ -21,6 +21,9 @@
   - Replaced rigid `IViewDto`/`BaseDtoView` with constraint-free `BaseDataView<TViewModel, TData>`, `IReactiveDataViewModel<TData>`, `BaseReactiveDataView<TViewModel, TData>`, and `DataBindingExtensions.ToData` (supporting `struct`, `class`, and `ScriptableObject`).
   - Added `ViewBinder.FixedSlot`, `FixedSlotLabel.Slot` + `IDisposable`, zero-closure `LabelBindingExtensions.ToFixedWritten`, `AttachToPanelEvent` deferral in `FixedTextSlot` (eliminating detached string-fallback warnings), and kept `ViewFactory` / Views strictly container-agnostic (zero `[Inject]` inside Views).
   - Updated official docs in `Documentation~/DTO_Standard_And_ZeroAlloc_UI.md`, `Documentation~/AI_Guidelines_DTO_And_ZeroAlloc.md`, and `Architecture.md`.
+- [x] **feature/3d-ui-surfaces (`v1.1.0`)**:
+  - Renamed `UIRoot` -> `OverlayUISurface` (preserving asset GUID) and removed `IUIRoot` in favor of `IUISurface` (`UISurfaceKind.Overlay2D`, `WorldSpace3D`, `RenderTexture3D`) + POCO `IUISurfaceRegistry` / `UISurfaceRegistry`.
+  - Implemented `BaseUISurface`, `WorldSpaceUISurface`, `TextureUISurface`, `UISurfaceMeshRaycastInput`, `ViewCacheKey`, surface-aware `UIFlow`/`ViewFactory`/`ViewCache`/`UIThemeService`/`UIWindowManager`, `RegisterUISurface`/`RegisterSceneUISurfaces` (`ScopedUISurfaceBinder`), and `ButtonBindingExtensions.ToHold`.
 - [ ] **Next**: Keep `SUIF` docs and primitives synced with theme/formatting evolutions in host showcase.
 
 ---
@@ -34,8 +37,8 @@
   * Modal dialogs and confirmations use `UniTaskCompletionSource<T>`.
   * Startup initialization uses VContainer `IAsyncStartable`.
 * **Dependency Strategy**: **Inverted Dependencies with Version Defines & Clean UPM Autonomy**:
-  * `SUIF.Core` (asmdef: `SUIF.Core`): Zero-dependency core contracts (`IUIWindow`, `IUIView`, `IUIViewModel`, `IUIAssetProvider`, `IUIDependencyResolver`). Only minimal runtime dependencies (`UniTask`, `ZString`).
-  * `SUIF.VContainer` (asmdef: `SUIF.VContainer`): First-class VContainer support, auto-activated via `versionDefines` (`jp.hadashikick.vcontainer`). Provides `RegisterDirectAssetProvider()` for standalone direct asset resolution without shadowing parent lifetime scopes.
+  * `SUIF.Core` (asmdef: `SUIF.Core`): Zero-dependency core contracts (`IUIWindow`, `IUIView`, `IUIViewModel`, `IUISurface`, `IUISurfaceRegistry`, `IUIAssetProvider`, `IUIDependencyResolver`) and surface presenters (`OverlayUISurface`, `BaseUISurface`, `WorldSpaceUISurface`, `TextureUISurface`, `UISurfaceMeshRaycastInput`). Only minimal runtime dependencies (`UniTask`, `ZString`).
+  * `SUIF.VContainer` (asmdef: `SUIF.VContainer`): First-class VContainer support, auto-activated via `versionDefines` (`jp.hadashikick.vcontainer`). Provides `RegisterDirectAssetProvider()`, `RegisterUISurface<TSurface>()`, and `RegisterSceneUISurfaces()` (`ScopedUISurfaceBinder`).
   * `SUIF.Addressables` (asmdef: `SUIF.Addressables`): First-class Addressables support, auto-activated via `versionDefines` (`com.unity.addressables`).
   * `SUIF.R3` (asmdef: `SUIF.R3`): Reactive UI Toolkit bindings, auto-activated via `R3`.
 * **Standalone Assets & Themes**:
@@ -59,6 +62,6 @@
 
 ## 📜 4. Last Session Log
 
-* **Date**: 2026-10-20
-* **Role**: Primary Agent / Task Analyzer & Code Writer
-* **Summary**: Version 1.0.2 released on feature/suif-autonomy-universality. Conducted comprehensive UPM autonomy audit. Eliminated host project asset leaks in TSS.tss and typography-schiffbauer.uss. Refactored UIWindowGenerator with dynamic Project folder detection, folder browser dialog, and configurable namespace. Cleaned SUIF.Core.asmdef of unused Unity.InputSystem reference. Added default DirectAssetProvider registration in SUIFVContainerExtensions. Validated with security-pii-scanner and memory-gc-profiler (0 leaks, 0 hot allocations).
+* **Date**: 2026-12-03
+* **Role**: Primary Agent / Code Architect & Code Writer
+* **Summary**: Version 1.1.0 (`feature/3d-ui-surfaces`) replaced `UIRoot`/`IUIRoot` with the multi-surface 2D+3D UI system (`IUISurface`, `IUISurfaceRegistry`, `OverlayUISurface`, `WorldSpaceUISurface`, `TextureUISurface`, `UISurfaceMeshRaycastInput`, `ViewCacheKey`), added surface-aware `UIFlow`/`ViewFactory`/`ViewCache`/`UIThemeService`/`UIWindowManager` + `RegisterSceneUISurfaces` (`ScopedUISurfaceBinder`) and `ButtonBindingExtensions.ToHold`, and updated package documentation and changelog.
