@@ -9,8 +9,9 @@
 ```mermaid
 graph TD
     App["Application / Game Systems"] --> UIFlow["IUIFlow (Window Orchestrator)"]
+    UIFlow --> SurfaceRegistry["IUISurfaceRegistry"]
     UIFlow --> ViewFactory["IViewFactory"]
-    UIFlow --> ViewCache["IViewCache"]
+    UIFlow --> ViewCache["IViewCache (ViewCacheKey)"]
     UIFlow --> WindowManager["IUIWindowManager (Focus, Stacking, Modals)"]
     
     ViewFactory --> AssetProvider["IUIAssetProvider (Addressables / Direct)"]
@@ -18,7 +19,10 @@ graph TD
     
     ViewFactory --> View["View (BaseView<TViewModel>)"]
     View --> ViewModel["ViewModel (BaseViewModel)"]
-    View --> UIRoot["IUIRoot (UIDocument Layers)"]
+    View --> Surface["IUISurface (Overlay2D / WorldSpace3D / RenderTexture3D)"]
+    SurfaceRegistry --> Overlay["OverlayUISurface"]
+    SurfaceRegistry --> World3D["WorldSpaceUISurface"]
+    SurfaceRegistry --> Texture3D["TextureUISurface + UISurfaceMeshRaycastInput"]
 ```
 
 ---
@@ -34,7 +38,15 @@ graph TD
 * **Binding Layer (`ViewBinder`)**: Zero-allocation reactive bridge (`DataBindingExtensions.ToData`, `LabelBindingExtensions.ToFixedText` / `ToFixedWritten`).
 * **Detailed Guide**: See [Universal Data & Zero-Realloc UI Architecture](DTO_Standard_And_ZeroAlloc_UI.md) and [AI Agent Specification](AI_Guidelines_DTO_And_ZeroAlloc.md).
 
-### 2. Scoped Window Lifecycle & Layers
+### 2. Multi-Surface 2D & 3D Orchestration (`IUISurface` / `IUISurfaceRegistry`)
+Views stay decoupled from physical presentation: surface targeting is chosen at call sites via `IUIFlow`:
+* **`OverlayUISurface` (`UISurfaceKind.Overlay2D`)**: Default screen-space overlay container holding `ViewBox` layers (`Background`..`Topmost`).
+* **`WorldSpaceUISurface` (`UISurfaceKind.WorldSpace3D`)**: Flat 3D spatial `UIDocument` configured for `PanelRenderMode.WorldSpace`.
+* **`TextureUISurface` (`UISurfaceKind.RenderTexture3D`)**: Binds `PanelSettings.targetTexture` onto any 3D `Renderer` material (`_BaseMap` / `mainTexture`) and pairs with `UISurfaceMeshRaycastInput` (`PanelSettings.SetScreenToPanelSpaceFunction`) for interactive curved meshes via `Collider` UV raycasting.
+* **Per-Surface Caching (`ViewCacheKey`)**: Views are keyed by `(ViewType, SurfaceId)`, enabling the same View class (e.g. `ReactiveCounterView`) to run on a 2D overlay or concurrently on a 3D world surface.
+* **Theme Isolation**: Each surface exposes `InheritGlobalTheme`, allowing `UIThemeService` to update themed surfaces while keeping specialized 3D diegetic hardware displays untouched.
+
+### 3. Scoped Window Lifecycle & Layers
 Windows are assigned to distinct layers via the `[UIView]` attribute:
 * `UILayer.Background`: Underlays and background canvases.
 * `UILayer.Screens`: Fullscreen views (HUD, Main Menu, Inventory screen).
@@ -42,13 +54,13 @@ Windows are assigned to distinct layers via the `[UIView]` attribute:
 * `UILayer.Popups`: Modals, confirmation dialogs, alerts.
 * `UILayer.Topmost`: Tooltips, notifications, loading spinners.
 
-### 3. Focus & Modal Management
-The `UIWindowManager` tracks window focus automatically:
+### 4. Focus & Modal Management
+The `UIWindowManager` tracks window focus automatically per surface:
 * Brings clicked windows to the front within their respective layer.
 * Manages `is-active` and `is-inactive` USS states for visual elevation.
-* Automatically creates and animates `ModalBlocker` UXML overlays for modal views.
+* Automatically creates and animates `ModalBlocker` overlays inside the active surface for modal views.
 
-### 4. Dependency Inversion & Modularity
+### 5. Dependency Inversion & Modularity
 The framework isolates external dependencies using modular assembly definitions:
 * **`SUIF.Core`**: Pure zero-dependency baseline.
 * **`SUIF.VContainer`**: Activates automatically when `jp.hadashikick.vcontainer` is present.

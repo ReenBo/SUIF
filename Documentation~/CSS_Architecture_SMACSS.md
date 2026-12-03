@@ -80,7 +80,7 @@ Master sheets overriding color palettes and fonts to change visual appearance ac
 
 SUIF employs a **Hybrid Approach** for theme application:
 1. **Global Default Theme:** The master `Theme-Default.uss` (or `TSS.tss`) is assigned in Unity's **Panel Settings -> Theme Style Sheet** inspector. This ensures UI Builder automatically previews all framework classes and CSS variables without manual linking in every `.uxml`.
-2. **Runtime Theme Switching:** Alternative themes (e.g., `Theme-IOS.uss`) are applied at runtime by adding the class (`.theme-ios`) to the `UIRoot` root visual element. CSS variables cascade instantly across all open windows without scene reloading!
+2. **Runtime Theme Switching:** Alternative themes (e.g., `Theme-IOS.uss`) are applied at runtime by adding the class (`.theme-ios`) to each `IUISurface` whose `InheritGlobalTheme` is enabled (starting with `OverlayUISurface`). CSS variables cascade instantly across all open windows on opted-in surfaces without scene reloading!
 
 ---
 
@@ -101,7 +101,7 @@ By default, full-screen transparent containers catch pointer events (`picking-mo
 * **Strict Rule:** `picking-mode` is **NOT** a USS property! Adding `picking-mode: ignore;` in a `.uss` file triggers Unity compiler warnings.
 * **Mandatory Fix:** Set `picking-mode="Ignore"` directly in UXML:
 ```xml
-<!-- UIRootUXMLContainer.uxml -->
+<!-- OverlayUISurface container UXML -->
 <ui:VisualElement name="Layer-Topmost" class="l-layer" picking-mode="Ignore" />
 ```
 *(Note: Children inside an ignored wrapper remain fully clickable).*

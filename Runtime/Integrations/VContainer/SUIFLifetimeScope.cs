@@ -8,13 +8,15 @@ namespace SUIF.VContainer
 {
     public abstract class SUIFLifetimeScope : LifetimeScope
     {
-        [SerializeField] private UIRoot _uiRootPrefab;
+        [SerializeField] private OverlayUISurface _overlaySurfacePrefab;
 
         protected override void Configure(IContainerBuilder builder)
         {
-            if (_uiRootPrefab != null)
+            if (_overlaySurfacePrefab != null)
             {
-                builder.RegisterComponentInNewPrefab(_uiRootPrefab, Lifetime.Singleton).As<IUIRoot>();
+                builder.RegisterComponentInNewPrefab(_overlaySurfacePrefab, Lifetime.Singleton)
+                    .As<OverlayUISurface>()
+                    .As<IUISurface>();
             }
 
             builder.RegisterSUIF();
@@ -23,7 +25,6 @@ namespace SUIF.VContainer
 
         protected virtual void ConfigureWindows(IContainerBuilder builder)
         {
-            // Override to register project ViewModels and Services
         }
     }
 }

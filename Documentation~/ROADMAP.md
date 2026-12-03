@@ -46,12 +46,14 @@
 * **Async Modals:** Stacking dialogs utilize `UniTaskCompletionSource<T>` for awaiting user confirmation without callback spaghetti.
 
 ### 6. Unity 6 & UI Toolkit Evolution
+* **Concurrent 2D & 3D Surfaces:** Unified `IUISurface` abstraction (`OverlayUISurface`, `WorldSpaceUISurface`, and curved `TextureUISurface` + `UISurfaceMeshRaycastInput`) allowing Views to run simultaneously in 2D overlays and spatial 3D panels without duplicating ViewModels or Views.
 * **Benchmarking Official Data Binding:** Evaluate Unity 6 native runtime data-binding against our custom Zero-Alloc solution.
 * **Profiler Audits:** Continuous memory profiling with Unity Profile Analyzer to verify zero Garbage Collection spikes.
 
 ### 7. VContainer & Scoped Lifetimes
 * **ViewModel Lifetime:** All ViewModels are strictly registered with `Lifetime.Transient` to prevent shared state bugs.
-* **Service Lifetime:** Core UI managers (`UIFlow`, `UIWindowManager`, `ViewCache`) are `Lifetime.Singleton`.
+* **Service Lifetime:** Core UI managers (`UIFlow`, `UIWindowManager`, `ViewCache`, `UISurfaceRegistry`) are `Lifetime.Singleton`.
+* **Additive Scene Surfaces:** Child/additive `LifetimeScope`s register scene `BaseUISurface` instances via `RegisterSceneUISurfaces` (`ScopedUISurfaceBinder`) for deterministic mount/unmount lifecycle.
 * **Startup Initialization:** Asynchronous bootstrapping leverages VContainer's `IAsyncStartable`.
 
 ---

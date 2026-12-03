@@ -10,19 +10,26 @@ namespace SUIF.ViewSystems
     public class ViewFactory : IViewFactory
     {
         private readonly IUIDependencyResolver _resolver;
-        private readonly IUIRoot _uiRoot;
+        private readonly IUISurfaceRegistry _surfaceRegistry;
         private readonly IUIAssetProvider _assetProvider;
 
-        public ViewFactory(IUIDependencyResolver resolver, IUIRoot uiRoot, IUIAssetProvider assetProvider)
+        public ViewFactory(IUIDependencyResolver resolver, IUISurfaceRegistry surfaceRegistry, IUIAssetProvider assetProvider)
         {
             _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
-            _uiRoot = uiRoot ?? throw new ArgumentNullException(nameof(uiRoot));
+            _surfaceRegistry = surfaceRegistry ?? throw new ArgumentNullException(nameof(surfaceRegistry));
             _assetProvider = assetProvider ?? throw new ArgumentNullException(nameof(assetProvider));
         }
 
-        public async UniTask<TView> CreateAsync<TView>(CancellationToken ct = default) where TView : class, IView
+        public UniTask<TView> CreateAsync<TView>(CancellationToken ct = default) where TView : class, IView
+        {
+            var surface = _surfaceRegistry.GetRequiredSurface();
+            return CreateAsync<TView>(surface, ct);
+        }
+
+        public async UniTask<TView> CreateAsync<TView>(IUISurface targetSurface, CancellationToken ct = default) where TView : class, IView
         {
             ct.ThrowIfCancellationRequested();
+            var surface = targetSurface ?? _surfaceRegistry.GetRequiredSurface();
             var type = typeof(TView);
             var attr = UIViewAttributeCache<TView>.Attribute;
 
@@ -39,16 +46,9 @@ namespace SUIF.ViewSystems
                 throw new InvalidOperationException($"Failed to load VisualTreeAsset for key '{attr.ViewKey}'.");
             }
 
-            var layerContainer = _uiRoot.Container.Q(attr.Layer.ToContainerName());
-            
-            if (layerContainer is null)
-            {
-                throw new InvalidOperationException($"Failed to find layer '{attr.Layer}' in UIRoot.");
-            }
-
             var template = visualTreeAsset.Instantiate();
             var viewElement = template.childCount > 0 ? template[0] : template;
-            
+
             if (viewElement != template)
             {
                 for (var i = 0; i < template.styleSheets.count; i++)
@@ -56,10 +56,9 @@ namespace SUIF.ViewSystems
                     viewElement.styleSheets.Add(template.styleSheets[i]);
                 }
             }
-            
-            viewElement.name = type.Name;
 
-            layerContainer.Add(viewElement);
+            viewElement.name = type.Name;
+            surface.MountView(viewElement, attr.Layer);
 
             var view = ViewTypeCache<TView>.CreateInstance(viewElement);
             var viewModelType = ViewTypeCache<TView>.ViewModelType;

@@ -6,17 +6,27 @@ namespace SUIF.ViewSystems
 {
     public class ViewCache : IViewCache
     {
-        private readonly Dictionary<Type, ViewData> _views = new();
+        private readonly Dictionary<ViewCacheKey, ViewData> _views = new();
         private readonly List<ViewData> _viewsList = new();
 
         public bool TryGetView(Type type, out ViewData viewData)
         {
-            return _views.TryGetValue(type, out viewData);
+            return TryGetView(type, UISurfaceRegistry.DefaultOverlayId, out viewData);
+        }
+
+        public bool TryGetView(Type type, string surfaceId, out ViewData viewData)
+        {
+            return _views.TryGetValue(new ViewCacheKey(type, surfaceId), out viewData);
         }
 
         public void Register(Type type, ViewData viewData)
         {
-            if (_views.TryAdd(type, viewData))
+            Register(new ViewCacheKey(type, viewData.SurfaceId), viewData);
+        }
+
+        public void Register(ViewCacheKey key, ViewData viewData)
+        {
+            if (_views.TryAdd(key, viewData))
             {
                 _viewsList.Add(viewData);
             }
@@ -24,7 +34,12 @@ namespace SUIF.ViewSystems
 
         public void Unregister(Type type)
         {
-            if (_views.Remove(type, out var viewData))
+            Unregister(new ViewCacheKey(type, UISurfaceRegistry.DefaultOverlayId));
+        }
+
+        public void Unregister(ViewCacheKey key)
+        {
+            if (_views.Remove(key, out var viewData))
             {
                 _viewsList.Remove(viewData);
             }
@@ -35,14 +50,35 @@ namespace SUIF.ViewSystems
             return _viewsList;
         }
 
+        public void GetViewsForSurface(string surfaceId, List<ViewData> results)
+        {
+            results.Clear();
+            var targetId = string.IsNullOrEmpty(surfaceId) ? UISurfaceRegistry.DefaultOverlayId : surfaceId;
+            for (var i = 0; i < _viewsList.Count; i++)
+            {
+                var viewData = _viewsList[i];
+                var itemSurfaceId = string.IsNullOrEmpty(viewData.SurfaceId)
+                    ? UISurfaceRegistry.DefaultOverlayId
+                    : viewData.SurfaceId;
+                if (string.Equals(itemSurfaceId, targetId, StringComparison.Ordinal))
+                {
+                    results.Add(viewData);
+                }
+            }
+        }
+
         public TView Get<TView>() where TView : class, IView
         {
             return TryGetView(typeof(TView), out var data) ? (TView)data.View : null;
         }
 
+        public TView Get<TView>(string surfaceId) where TView : class, IView
+        {
+            return TryGetView(typeof(TView), surfaceId, out var data) ? (TView)data.View : null;
+        }
+
         public void Add<TView>(TView view) where TView : class, IView
         {
-            // Optional direct view caching
         }
 
         public void Remove<TView>(TView view) where TView : class, IView
@@ -60,6 +96,5 @@ namespace SUIF.ViewSystems
             view = null;
             return false;
         }
-
     }
 }
